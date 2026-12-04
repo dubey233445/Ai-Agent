@@ -1,151 +1,130 @@
-# ⚡ Local AI Google Workspace Controller
+# Z-AI-Agent
 
-Control Gmail, Calendar, Drive, Sheets, Docs, and Contacts via natural language — powered by a **local Ollama LLM**. No data sent to OpenAI or Anthropic.
+Control Gmail, Google Calendar, Drive, Sheets, Docs, and Contacts using natural language. The app uses an LLM through the [OpenRouter API](https://openrouter.ai/); it does not require a local Ollama server.
 
----
+## Features
 
-## Project Structure
+- Natural-language requests for supported Google Workspace actions
+- OpenRouter model selection in the app
+- Google OAuth sign-in
+- Streamlit chat interface
 
+## Requirements
+
+- Python 3.11 or later
+- An [OpenRouter API key](https://openrouter.ai/keys)
+- A Google Cloud project with OAuth credentials and the required APIs enabled
+
+## Setup and run locally
+
+### 1. Get a Google OAuth client secret
+
+Follow the [Google Cloud setup](#google-cloud-setup) below, download the OAuth client JSON for a **Desktop app**, and save it as `client_secret.json` in the project root. Alternatively, upload the JSON in the app's setup screen.
+
+### 2. Configure your OpenRouter key
+
+Set the key in your terminal before starting the app. Do not put the key in source code or commit it to Git.
+
+PowerShell:
+
+```powershell
+$env:OPENROUTER_API_KEY = "your-openrouter-api-key"
 ```
-workspace_ai/
-├── auth/
-│   └── google_auth.py        # OAuth2 flow + token management
-├── tools/
-│   ├── gmail_tool.py
-│   ├── calendar_tool.py
-│   ├── drive_tool.py
-│   ├── sheets_tool.py
-│   ├── docs_tool.py
-│   └── people_tool.py
-├── ui/
-│   └── app.py                # Streamlit frontend
-├── credentials/              # Runtime only — gitignored
-│   └── .gitkeep
-├── ollama_agent.py           # LLM brain + tool dispatcher
-├── tool_registry.py          # Maps 25 tool names → functions
-├── requirements.txt
-├── Dockerfile
-├── docker-compose.yml
-├── docker-entrypoint.sh
-├── .dockerignore
-├── .gitignore
-└── README.md
+
+Command Prompt:
+
+```cmd
+set OPENROUTER_API_KEY=your-openrouter-api-key
 ```
 
----
+macOS/Linux:
 
-## Option A — Run Locally (without Docker)
-
-### 1. Prerequisites
-- Python 3.11+
-- [Ollama](https://ollama.com) installed
-
-### 2. Install dependencies
 ```bash
-pip install -r requirements.txt
+export OPENROUTER_API_KEY="your-openrouter-api-key"
 ```
 
-### 3. Start Ollama
-```bash
-ollama serve
-ollama pull llama3
+The app uses `openrouter/auto` by default. To set a different default model, also set `OPENROUTER_MODEL` to an OpenRouter model ID, for example:
+
+```powershell
+$env:OPENROUTER_MODEL = "openai/gpt-4o-mini"
 ```
 
-### 4. Run
+You can select an available model in the app's sidebar when OpenRouter is reachable.
+
+### 3. Install dependencies and start the app
+
 ```bash
+python -m venv .venv
+```
+
+Activate the virtual environment:
+
+PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Command Prompt:
+
+```cmd
+.venv\Scripts\activate
+```
+
+macOS/Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+Then install and run:
+
+```bash
+python -m pip install -r requirements.txt
 streamlit run ui/app.py
 ```
 
-### 5. Open browser
-Go to **http://localhost:8501** and follow the 3-step setup:
-1. Upload `client_secret.json`
-2. Connect Google Account (OAuth browser popup)
-3. Start chatting
+Open [http://localhost:8501](http://localhost:8501). Complete the setup flow by uploading your Google OAuth client secret, connecting your Google account, and confirming the OpenRouter connection.
 
----
+## Google Cloud setup
 
-## Option B — Run with Docker
-
-### Prerequisites
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running
-- Ollama running on your host machine (`ollama serve`)
-
-### Step 1 — Create the credentials folder
-```bash
-mkdir -p credentials
-```
-> Put your `client_secret.json` here before or after building — the app lets you upload it via the UI too.
-
-### Step 2 — Build the image
-```bash
-docker build -t workspace-ai .
-```
-
-### Step 3 — Run with docker-compose (recommended)
-```bash
-docker-compose up
-```
-
-Or run manually:
-```bash
-docker run -p 8501:8501 \
-  -v $(pwd)/credentials:/app/credentials \
-  -e OLLAMA_HOST=http://host.docker.internal:11434 \
-  --add-host host.docker.internal:host-gateway \
-  workspace-ai
-```
-
-### Step 4 — Open browser
-Go to **http://localhost:8501**
-
-### Step 5 — OAuth inside Docker (important)
-When you click "Connect Google Account", a browser URL will be printed in the Docker logs. Copy-paste it into your host browser to complete the OAuth flow. The `token.json` will be saved to `./credentials/` and persist across container restarts.
-
-```bash
-# Watch logs for the OAuth URL:
-docker-compose logs -f
-```
-
----
-
-## Google Cloud Setup (one-time)
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com)
-2. Create a project (or use existing)
-3. Enable these APIs:
+1. Open the [Google Cloud Console](https://console.cloud.google.com/) and create or select a project.
+2. Enable the APIs used by the app:
    - Gmail API
    - Google Calendar API
    - Google Drive API
    - Google Sheets API
    - Google Docs API
    - People API
-4. Go to **APIs & Services → Credentials → Create Credentials → OAuth 2.0 Client ID**
-5. Application type: **Desktop App**
-6. Download the JSON → this is your `client_secret.json`
+3. Configure the OAuth consent screen as needed for your Google account.
+4. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**.
+5. Select **Desktop app**, create the client, and download its JSON file.
+6. Save the downloaded file as `client_secret.json` in the project root, or upload it when prompted by the app.
 
----
+The app requests Google permissions for Gmail, Calendar, Drive, Sheets, Docs, and read-only Contacts.
 
-## Environment Variables
+## Environment variables
 
-| Variable | Default | Description |
-|---|---|---|
-| `OLLAMA_HOST` | `http://localhost:11434` | Ollama API URL. Use `http://host.docker.internal:11434` inside Docker |
-| `STREAMLIT_SERVER_PORT` | `8501` | Port for Streamlit |
+| Variable | Required | Default | Description |
+|---|---:|---|---|
+| `OPENROUTER_API_KEY` | Yes | — | API key used to authenticate requests to OpenRouter |
+| `OPENROUTER_MODEL` | No | `openrouter/auto` | Default OpenRouter model ID |
+| `STREAMLIT_SERVER_PORT` | No | `8501` | Streamlit port in the Docker image |
 
----
+## Docker status
 
-## Security Notes
+The current `docker-compose.yml` still defines an Ollama service and does not pass `OPENROUTER_API_KEY` to the app. Therefore, `docker-compose up` is not a ready-to-use OpenRouter deployment. For now, use the local setup above; the Docker configuration needs updating before it can be documented as an OpenRouter workflow.
 
-- `client_secret.json` and `token.json` are in `.gitignore` — they will **never** be committed
-- Credentials are stored in `./credentials/` which is mounted as a Docker volume
-- All AI inference runs locally via Ollama — no prompts leave your machine
-- Your Google data is only accessed via your own OAuth credentials
+## Privacy and credentials
 
----
+- LLM requests are sent to OpenRouter, not processed locally. Information included in prompts or tool results may be sent to OpenRouter; review OpenRouter and the selected model provider's data policies.
+- Google Workspace access uses your own OAuth credentials and is limited to the requested scopes.
+- Keep `OPENROUTER_API_KEY`, `client_secret.json`, and the saved Google OAuth token private. Never commit secrets or tokens to source control.
+- The Google OAuth token is stored in the running user's home directory as `.workspace_ai_token.json`.
 
-## Example Prompts
+## Example requests
 
-```
+```text
 Show me my next 5 meetings
 Find unread emails from Rahul this week
 Create a calendar event tomorrow at 3pm called Team Standup
